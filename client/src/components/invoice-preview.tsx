@@ -150,7 +150,7 @@ export const InvoicePreview = forwardRef<HTMLDivElement, InvoicePreviewProps>(
                     <span className="text-sm text-muted-foreground">
                       Tax ({invoice.taxRate}%):
                     </span>
-                    <span className="font-mono font-medium" data-testid="text-tax">pkr{tax.toFixed(2)}</span>
+                    <span className="font-mono font-medium" data-testid="text-tax">{currencySymbol}{tax.toFixed(2)}</span>
                   </div>
                 )}
                 {discount > 0 && (
