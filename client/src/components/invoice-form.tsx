@@ -1,5 +1,13 @@
-import { Invoice, LineItem } from "@/shared/schema";
+import { CURRENCIES, Invoice, LineItem } from "@/shared/schema";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -106,6 +114,26 @@ export function InvoiceForm({
               placeholder="+1 (555) 123-4567"
             />
           </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="currency">Currency</Label>
+            <Select
+              value={invoice.currency}
+              onValueChange={(value) => updateInvoice({ currency: value })}
+            >
+              <SelectTrigger id="currency">
+                <SelectValue placeholder="Select currency" />
+              </SelectTrigger>
+              <SelectContent>
+                {CURRENCIES.map((c) => (
+                  <SelectItem key={c.code} value={c.code}>
+                    {c.symbol} — {c.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
         </CardContent>
       </Card>
 
@@ -190,8 +218,11 @@ export function InvoiceForm({
                       type="number"
                       min="0"
                       step="1"
-                      value={item.quantity}
-                      onChange={(e) => updateLineItem(item.id, { quantity: parseFloat(e.target.value) || 0 })}
+                      value={item.quantity === null || item.quantity === undefined ? '' : item.quantity}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        updateLineItem(item.id, { quantity: val === '' ? '' : parseFloat(val) });
+                      }}
                     />
                   </div>
                   <div className="col-span-3 space-y-2">
@@ -219,7 +250,7 @@ export function InvoiceForm({
                   <div className="col-span-2 space-y-2">
                     <Label>Amount</Label>
                     <div className="h-9 flex items-center font-mono text-sm text-muted-foreground">
-                      ${(item.quantity * item.rate).toFixed(2)}
+                      {CURRENCIES.find((c) => c.code === invoice.currency)?.symbol} {" "}{(item.quantity * item.rate).toFixed(2)}
                     </div>
                   </div>
                   <div className="col-span-1 flex items-end">
@@ -252,35 +283,45 @@ export function InvoiceForm({
                 min="0"
                 max="100"
                 step="0.01"
-                value={invoice.taxRate}
-                onChange={(e) => updateInvoice({ taxRate: parseFloat(e.target.value) || 0 })}
+                value={invoice.taxRate ?? ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  updateInvoice({ taxRate: val === '' ? '' : parseFloat(val) });
+                }}
+
                 placeholder="0"
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="discount">Discount ($)</Label>
+                <Label htmlFor="discount">Discount ({CURRENCIES.find((c) => c.code === invoice.currency)?.symbol})</Label>
                 <Input
                   id="discount"
                   data-testid="input-discount"
                   type="number"
                   min="0"
                   step="0.01"
-                  value={invoice.discount}
-                  onChange={(e) => updateInvoice({ discount: parseFloat(e.target.value) || 0 })}
+                  value={invoice.discount === null || invoice.discount === undefined ? '' : invoice.discount}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    updateInvoice({ discount: val === '' ? '' : parseFloat(val) });
+                  }}
                   placeholder="0.00"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="shipping">Shipping ($)</Label>
+                <Label htmlFor="shipping">Shipping ({CURRENCIES.find((c) => c.code === invoice.currency)?.symbol})</Label>
                 <Input
                   id="shipping"
                   data-testid="input-shipping"
                   type="number"
                   min="0"
                   step="0.01"
-                  value={invoice.shipping}
-                  onChange={(e) => updateInvoice({ shipping: parseFloat(e.target.value) || 0 })}
+                  value={invoice.shipping === null || invoice.shipping === undefined ? '' : invoice.shipping}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    updateInvoice({ shipping: val === '' ? '' : parseFloat(val) });
+                  }}
                   placeholder="0.00"
                 />
               </div>

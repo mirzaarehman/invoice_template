@@ -2,6 +2,10 @@ import { Invoice } from "@/shared/schema";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { forwardRef } from "react";
+import { CURRENCIES } from "@/shared/schema";
+
+
+
 
 interface InvoicePreviewProps {
   invoice: Invoice;
@@ -9,6 +13,8 @@ interface InvoicePreviewProps {
 
 export const InvoicePreview = forwardRef<HTMLDivElement, InvoicePreviewProps>(
   ({ invoice }, ref) => {
+
+    console.log("Invoice Preview Rendered", invoice);
     const subtotal = invoice.lineItems.reduce(
       (sum, item) => sum + item.quantity * item.rate,
       0
@@ -17,10 +23,13 @@ export const InvoicePreview = forwardRef<HTMLDivElement, InvoicePreviewProps>(
     const discount = invoice.discount || 0;
     const shipping = invoice.shipping || 0;
     const total = subtotal + tax - discount + shipping;
+    const currencySymbol =
+      CURRENCIES.find((c) => c.code === invoice.currency)?.symbol || "";
 
     const formatDate = (dateString: string) => {
       if (!dateString) return "";
       const date = new Date(dateString);
+
       return date.toLocaleDateString("en-US", {
         year: "numeric",
         month: "long",
@@ -119,10 +128,10 @@ export const InvoicePreview = forwardRef<HTMLDivElement, InvoicePreviewProps>(
                       <td className="py-3 text-sm text-right">{item.unit}</td>
                       <td className="py-3 text-sm text-right font-mono">{item.quantity}</td>
                       <td className="py-3 text-sm text-right font-mono">
-                        ${item.rate.toFixed(2)}
+                        {currencySymbol}{item.rate.toFixed(2)}
                       </td>
                       <td className="py-3 text-sm text-right font-mono font-medium">
-                        ${(item.quantity * item.rate).toFixed(2)}
+                        {currencySymbol}{(item.quantity * item.rate).toFixed(2)}
                       </td>
                     </tr>
                   ))}
@@ -134,7 +143,7 @@ export const InvoicePreview = forwardRef<HTMLDivElement, InvoicePreviewProps>(
               <div className="w-full sm:w-80 space-y-3">
                 <div className="flex justify-between items-center">
                   <span className="text-sm text-muted-foreground">Subtotal:</span>
-                  <span className="font-mono font-medium" data-testid="text-subtotal">${subtotal.toFixed(2)}</span>
+                  <span className="font-mono font-medium" data-testid="text-subtotal">{currencySymbol}{subtotal.toFixed(2)}</span>
                 </div>
                 {invoice.taxRate > 0 && (
                   <div className="flex justify-between items-center">
@@ -147,20 +156,20 @@ export const InvoicePreview = forwardRef<HTMLDivElement, InvoicePreviewProps>(
                 {discount > 0 && (
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">Discount:</span>
-                    <span className="font-mono font-medium text-destructive" data-testid="text-discount">-${discount.toFixed(2)}</span>
+                    <span className="font-mono font-medium text-destructive" data-testid="text-discount">-{currencySymbol}{discount.toFixed(2)}</span>
                   </div>
                 )}
                 {shipping > 0 && (
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">Shipping:</span>
-                    <span className="font-mono font-medium" data-testid="text-shipping">${shipping.toFixed(2)}</span>
+                    <span className="font-mono font-medium" data-testid="text-shipping">{currencySymbol}{shipping.toFixed(2)}</span>
                   </div>
                 )}
                 <Separator />
                 <div className="flex justify-between items-center">
                   <span className="text-xl font-semibold">Total:</span>
                   <span className="text-3xl font-bold font-mono text-primary" data-testid="text-total">
-                    Pkr {total.toFixed(2)}
+                    {invoice.currency} {total.toFixed(2)}
                   </span>
                 </div>
               </div>
