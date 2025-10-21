@@ -359,3 +359,5 @@
     page-break-inside: avoid;
   }
 }
+
+@layer base { img { display: initial;}}

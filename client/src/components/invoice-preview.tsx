@@ -39,9 +39,9 @@ export const InvoicePreview = forwardRef<HTMLDivElement, InvoicePreviewProps>(
 
     return (
       <div className="space-y-4">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
+        {/* <div className="flex items-center justify-between gap-4 flex-wrap">
           <h2 className="text-lg font-semibold">Invoice Preview</h2>
-        </div>
+        </div> */}
 
         <Card ref={ref} className="shadow-lg rounded-xl print:shadow-none" id="invoice-preview">
           <div className="p-8 space-y-8">

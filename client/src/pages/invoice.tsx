@@ -8,6 +8,11 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { FileText, Download, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import Html from "react-pdf-html";
+import { Document, Page } from "react-pdf";
+import { PDFViewer } from "@react-pdf/renderer";
+import { usePDF } from "react-to-pdf";
+import html2pdf from "html2pdf.js";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import {
@@ -24,6 +29,7 @@ export default function InvoicePage() {
   const { toast } = useToast();
   const invoiceRef = useRef<HTMLDivElement>(null);
   const [isGenerating, setIsGenerating] = useState(false);
+
 
   // Load businesses from storage
   const [businesses, setBusinesses] = useState<Business[]>(() => {
@@ -67,15 +73,15 @@ export default function InvoicePage() {
     invoiceDate: today,
     dueDate: futureDate,
     currency: currentBusiness?.currency || "USD",
-    
+
     businessName: currentBusiness?.name || "",
     businessAddress: currentBusiness?.address || "",
     businessPhone: currentBusiness?.phone || "",
-    
+
     clientName: "",
     clientAddress: "",
     clientPhone: "",
-    
+
     lineItems: [
       { id: nanoid(), description: "", quantity: 1, unit: "pcs", rate: 0 }
     ],
@@ -173,63 +179,97 @@ export default function InvoicePage() {
     window.print();
   };
 
-  const handleDownloadPDF = async () => {
-    if (!invoiceRef.current) return;
+  // const handleDownloadPDF = async () => {
+  //   if (!invoiceRef.current) return;
 
-    setIsGenerating(true);
-    try {
-      const element = invoiceRef.current;
-      
-      const canvas = await html2canvas(element, {
-        scale: 2,
-        useCORS: true,
-        logging: false,
-        backgroundColor: '#ffffff',
-      });
+  //   setIsGenerating(true);
+  //   try {
+  //     const element = invoiceRef.current;
 
-      const imgData = canvas.toDataURL('image/png');
-      
-      const pdf = new jsPDF({
-        orientation: 'portrait',
-        unit: 'mm',
-        format: 'a4',
-      });
+  //     const canvas = await html2canvas(element, {
+  //       scale: 2,
+  //       useCORS: true,
+  //       logging: false,
+  //       backgroundColor: '#ffffff',
+  //     });
 
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = pdf.internal.pageSize.getHeight();
-      
-      const imgWidth = pdfWidth;
-      const imgHeight = (canvas.height * pdfWidth) / canvas.width;
-      
-      let heightLeft = imgHeight;
-      let position = 0;
+  //     const imgData = canvas.toDataURL('image/png');
 
-      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
-      heightLeft -= pdfHeight;
+  //     const pdf = new jsPDF({
+  //       orientation: 'portrait',
+  //       unit: 'mm',
+  //       format: 'a4',
+  //     });
 
-      while (heightLeft > 0) {
-        position = heightLeft - imgHeight;
-        pdf.addPage();
-        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
-        heightLeft -= pdfHeight;
-      }
+  //     const pdfWidth = pdf.internal.pageSize.getWidth();
+  //     const pdfHeight = pdf.internal.pageSize.getHeight();
 
-      pdf.save(`${invoice.voucherNumber}.pdf`);
-      
-      toast({
-        title: "PDF Generated",
-        description: "Your invoice has been downloaded successfully.",
-      });
-    } catch (error) {
-      toast({
-        title: "Error",
-        description: "Failed to generate PDF. Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsGenerating(false);
-    }
-  };
+  //     const imgWidth = pdfWidth;
+  //     const imgHeight = (canvas.height * pdfWidth) / canvas.width;
+
+  //     let heightLeft = imgHeight;
+  //     let position = 0;
+
+  //     pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+  //     heightLeft -= pdfHeight;
+
+  //     while (heightLeft > 0) {
+  //       position = heightLeft - imgHeight;
+  //       pdf.addPage();
+  //       pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+  //       heightLeft -= pdfHeight;
+  //     }
+
+  //     pdf.save(`${invoice.voucherNumber}.pdf`);
+
+  //     toast({
+  //       title: "PDF Generated",
+  //       description: "Your invoice has been downloaded successfully.",
+  //     });
+  //   } catch (error) {
+  //     toast({
+  //       title: "Error",
+  //       description: "Failed to generate PDF. Please try again.",
+  //       variant: "destructive",
+  //     });
+  //   } finally {
+  //     setIsGenerating(false);
+  //   }
+  // };
+
+
+async function handleDownloadPDF() {
+  const element = document.querySelector('#invoice-preview');
+  if (!element) return;
+
+  setIsGenerating(true);
+
+  try {
+    await html2pdf().from(element).set({
+      margin: 10,
+      filename: `${invoice.voucherNumber}.pdf`,
+      // image: { type: 'jpeg', quality: 0.98 },
+      // html2canvas: { scale: 2, useCORS: true },
+      // jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+    }).save();
+
+    toast({
+      title: "PDF Generated",
+      description: "Your invoice has been downloaded successfully.",
+    });
+  } catch (error) {
+    console.error(error);
+    toast({
+      title: "Error",
+      description: "Failed to generate PDF. Please try again.",
+      variant: "destructive",
+    });
+  } finally {
+    setIsGenerating(false);
+  }
+}
+
+
 
   return (
     <div className="min-h-screen bg-background">
@@ -269,7 +309,7 @@ export default function InvoicePage() {
               removeLineItem={removeLineItem}
             />
           </div>
-          
+
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-4 flex-wrap print:hidden">
               <h2 className="text-lg font-semibold">Invoice Preview</h2>
