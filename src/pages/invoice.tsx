@@ -15,13 +15,24 @@ import { usePDF } from "react-to-pdf";
 import html2pdf from "html2pdf.js";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
+// import {
+//   loadBusinesses,
+//   saveBusinesses,
+//   loadSelectedBusinessId,
+//   saveSelectedBusinessId,
+//   updateBusiness,
+// } from "@/lib/storage";
 import {
   loadBusinesses,
-  saveBusinesses,
-  loadSelectedBusinessId,
-  saveSelectedBusinessId,
+  addBusiness,
   updateBusiness,
-} from "@/lib/storage";
+  deleteBusiness,
+  loadSelectedBusinessId,
+  saveSelectedBusinessId
+} from "@/lib/businessService";
+import { LogoutButton } from "@/components/logout";
+
+
 
 export default function InvoicePage() {
   const today = new Date().toISOString().split('T')[0];
@@ -30,40 +41,72 @@ export default function InvoicePage() {
   const invoiceRef = useRef<HTMLDivElement>(null);
   const [isGenerating, setIsGenerating] = useState(false);
 
-
+  const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [selectedBusinessId, setSelectedBusinessId] = useState<string | null>(null);
   // Load businesses from storage
-  const [businesses, setBusinesses] = useState<Business[]>(() => {
-    const loaded = loadBusinesses();
-    if (loaded.length === 0) {
-      // Create a default business if none exist
-      const defaultBusiness: Business = {
-        id: nanoid(),
-        name: "",
-        address: "",
-        phone: "",
-        currency: "USD",
-      };
-      saveBusinesses([defaultBusiness]);
-      saveSelectedBusinessId(defaultBusiness.id);
-      return [defaultBusiness];
-    }
-    return loaded;
-  });
+  // const [businesses, setBusinesses] = useState<Business[]>(() => {
+  //   const loaded = loadBusinesses();
+  //   if (loaded.length === 0) {
+  //     // Create a default business if none exist
+  //     const defaultBusiness: Business = {
+  //       id: nanoid(),
+  //       name: "",
+  //       address: "",
+  //       phone: "",
+  //       currency: "USD",
+  //     };
+  //     saveBusinesses([defaultBusiness]);
+  //     saveSelectedBusinessId(defaultBusiness.id);
+  //     return [defaultBusiness];
+  //   }
+  //   return loaded;
+  // });
 
   // Load selected business ID
-  const [selectedBusinessId, setSelectedBusinessId] = useState<string | null>(() => {
-    const savedId = loadSelectedBusinessId();
-    if (savedId && businesses.find(b => b.id === savedId)) {
-      return savedId;
+  // const [selectedBusinessId, setSelectedBusinessId] = useState<string | null>(() => {
+  //   const savedId = loadSelectedBusinessId();
+  //   if (savedId && businesses.find(b => b.id === savedId)) {
+  //     return savedId;
+  //   }
+  //   // Default to first business if saved ID not found
+  //   if (businesses.length > 0) {
+  //     const firstId = businesses[0].id;
+  //     saveSelectedBusinessId(firstId);
+  //     return firstId;
+  //   }
+  //   return null;
+  // });
+
+  useEffect(() => {
+    async function fetchBusinesses() {
+      try {
+        const loaded = await loadBusinesses();
+        if (loaded.length === 0) {
+          // Create a default business if none exist
+          const defaultBusiness: Business = {
+            id: nanoid(),
+            name: "",
+            address: "",
+            phone: "",
+            currency: "USD",
+          };
+          await addBusiness(defaultBusiness);
+          saveSelectedBusinessId(defaultBusiness.id);
+          setBusinesses([defaultBusiness]);
+          setSelectedBusinessId(defaultBusiness.id);
+        } else {
+          setBusinesses(loaded);
+          const savedId = loadSelectedBusinessId();
+          const found = loaded.find(b => b.id === savedId);
+          setSelectedBusinessId(found ? found.id : loaded[0].id);
+          saveSelectedBusinessId(found ? found.id : loaded[0].id);
+        }
+      } catch (err) {
+        console.error("Failed to load businesses:", err);
+      }
     }
-    // Default to first business if saved ID not found
-    if (businesses.length > 0) {
-      const firstId = businesses[0].id;
-      saveSelectedBusinessId(firstId);
-      return firstId;
-    }
-    return null;
-  });
+    fetchBusinesses();
+  }, []);
 
   // Get current business
   const currentBusiness = businesses.find(b => b.id === selectedBusinessId);
@@ -114,10 +157,16 @@ export default function InvoicePage() {
         phone: invoice.businessPhone || "",
         currency: invoice.currency,
       };
-      updateBusiness(updatedBusiness);
-      setBusinesses(prev =>
-        prev.map(b => b.id === selectedBusinessId ? updatedBusiness : b)
-      );
+      (async () => {
+        try {
+          await updateBusiness(updatedBusiness);
+          setBusinesses(prev =>
+            prev.map(b => b.id === selectedBusinessId ? updatedBusiness : b)
+          );
+        } catch (err) {
+          console.error("Failed to update business:", err);
+        }
+      })();
     }
   }, [invoice.businessName, invoice.businessAddress, invoice.businessPhone, invoice.currency]);
 
@@ -126,7 +175,26 @@ export default function InvoicePage() {
     saveSelectedBusinessId(businessId);
   };
 
-  const handleAddBusiness = () => {
+  // const handleAddBusiness = () => {
+  //   const newBusiness: Business = {
+  //     id: nanoid(),
+  //     name: "New Business",
+  //     address: "",
+  //     phone: "",
+  //     currency: "USD",
+  //   };
+  //   const updatedBusinesses = [...businesses, newBusiness];
+  //   setBusinesses(updatedBusinesses);
+  //   saveBusinesses(updatedBusinesses);
+  //   setSelectedBusinessId(newBusiness.id);
+  //   saveSelectedBusinessId(newBusiness.id);
+  //   toast({
+  //     title: "New Business Created",
+  //     description: "You can now edit the business details.",
+  //   });
+  // };
+
+  const handleAddBusiness = async () => {
     const newBusiness: Business = {
       id: nanoid(),
       name: "New Business",
@@ -134,16 +202,25 @@ export default function InvoicePage() {
       phone: "",
       currency: "USD",
     };
-    const updatedBusinesses = [...businesses, newBusiness];
-    setBusinesses(updatedBusinesses);
-    saveBusinesses(updatedBusinesses);
-    setSelectedBusinessId(newBusiness.id);
-    saveSelectedBusinessId(newBusiness.id);
-    toast({
-      title: "New Business Created",
-      description: "You can now edit the business details.",
-    });
+    try {
+      await addBusiness(newBusiness);
+      const updated = [...businesses, newBusiness];
+      setBusinesses(updated);
+      setSelectedBusinessId(newBusiness.id);
+      saveSelectedBusinessId(newBusiness.id);
+      toast({
+        title: "New Business Created",
+        description: "You can now edit the business details.",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to create new business.",
+        variant: "destructive",
+      });
+    }
   };
+
 
   const updateInvoice = (updates: Partial<Invoice>) => {
     setInvoice(prev => ({ ...prev, ...updates }));
@@ -238,36 +315,81 @@ export default function InvoicePage() {
   // };
 
 
-async function handleDownloadPDF() {
-  const element = document.querySelector('#invoice-preview');
-  if (!element) return;
+  async function handleDownloadPDF() {
+    const element = document.querySelector('#invoice-preview');
+    if (!element) return;
 
-  setIsGenerating(true);
+    setIsGenerating(true);
 
-  try {
-    await html2pdf().from(element).set({
-      margin: 10,
-      filename: `${invoice.voucherNumber}.pdf`,
-      // image: { type: 'jpeg', quality: 0.98 },
-      // html2canvas: { scale: 2, useCORS: true },
-      // jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-    }).save();
+    try {
+      await html2pdf().from(element).set({
+        margin: 10,
+        filename: `${invoice.voucherNumber}.pdf`,
+        // image: { type: 'jpeg', quality: 0.98 },
+        // html2canvas: { scale: 2, useCORS: true },
+        // jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      }).save();
 
-    toast({
-      title: "PDF Generated",
-      description: "Your invoice has been downloaded successfully.",
-    });
-  } catch (error) {
-    console.error(error);
-    toast({
-      title: "Error",
-      description: "Failed to generate PDF. Please try again.",
-      variant: "destructive",
-    });
-  } finally {
-    setIsGenerating(false);
+      toast({
+        title: "PDF Generated",
+        description: "Your invoice has been downloaded successfully.",
+      });
+    } catch (error) {
+      console.error(error);
+      toast({
+        title: "Error",
+        description: "Failed to generate PDF. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsGenerating(false);
+    }
   }
-}
+
+  const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+  const downloadPDF = async () => {
+    try {
+      setIsGenerating(true);
+      const response = await fetch(
+        "https://rcbfvbsgpqwhwpxzghei.supabase.co/functions/v1/downloadPDF",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${supabaseAnonKey}`,
+          },
+          body: JSON.stringify(invoice), // send the entire invoice object
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to generate PDF");
+      }
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      toast({
+        title: "PDF Generated",
+        description: "Your invoice has been downloaded successfully.",
+      });
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${invoice.voucherNumber}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("PDF download error:", error);
+      toast({
+        title: "Error",
+        description: "Failed to generate PDF. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      // ✅ Always reset loading state
+      setIsGenerating(false);
+    }
+  };
 
 
 
@@ -286,7 +408,11 @@ async function handleDownloadPDF() {
                   <p className="text-xs sm:text-sm text-muted-foreground hidden sm:block">Create professional invoices instantly</p>
                 </div>
               </div>
-              <ThemeToggle />
+              <div className="flex space-x-2">
+                <ThemeToggle />
+                <LogoutButton />
+              </div>
+
             </div>
             <BusinessSelector
               businesses={businesses}
@@ -323,7 +449,7 @@ async function handleDownloadPDF() {
                   Print
                 </Button>
                 <Button
-                  onClick={handleDownloadPDF}
+                  onClick={downloadPDF}
                   disabled={isGenerating}
                   data-testid="button-download-pdf"
                 >
